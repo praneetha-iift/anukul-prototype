@@ -1,0 +1,4 @@
+test,days,event_days,normal_kW_14_17,comfort_kW_14_17,grid_kW_14_17,normal_kWh_m2,comfort_kWh_m2,grid_kWh_m2,normal_Kh,grid_Kh,normal_ppmh,grid_ppmh
+Chicago · peak summer,14,13,24.58,28.63,20.66,2.1876,2.2281,2.2142,8.61,5.27,80.0,42.0
+Chicago · typical summer,14,7,13.11,13.05,9.62,0.8477,0.7978,0.8002,2.67,0.7,20.3,18.1
+New Delhi · peak summer (May),7,7,29.99,35.38,27.43,1.3951,1.5017,1.4982,5.76,5.21,81.1,32.6

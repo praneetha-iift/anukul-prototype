@@ -1,7 +1,6 @@
 """Controllers for the BOPTEST multizone_office_simple_air test case.
 
-baseline : no overrides -> BOPTEST's embedded rule-based control (fixed schedule,
-           fixed 24 C cooling set point, fixed design minimum outdoor air).
+baseline : no overrides -> BOPTEST's embedded rule-based control.
 anukul   : the Anukul decision layer (Sense -> Decide -> Act), see AnukulController.
 """
 ZONES = ['cor', 'eas', 'nor', 'sou', 'wes']

@@ -1,6 +1,7 @@
 """Run a BOPTEST scenario locally (no Docker) with a given controller and return KPIs.
 
-Usage: python runner.py <scenario> <controller: baseline|anukul> [out.json]
+Usage: python runner.py <scenario> <controller: baseline|anukul|anukul:<levers>> [out.json]
+Env: BOPTEST_DIR, BOPTEST_CASE, CONTROL_STEP (s), MAX_STEPS, PRICE (constant|dynamic|highly_dynamic)
 """
 import sys, os, json, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,7 +19,7 @@ def run(scenario, controller, fmupath=None, max_steps=None, log_every=96):
     fmupath = fmupath or f'testcases/{TESTCASE}/models/wrapped.fmu'
     tc = TestCase(fmupath=fmupath)
     tc.set_step(STEP)
-    status, msg, y = tc.set_scenario({'time_period': scenario, 'electricity_price': 'constant',
+    status, msg, y = tc.set_scenario({'time_period': scenario, 'electricity_price': os.environ.get('PRICE', 'constant'),
                                       'temperature_uncertainty': None, 'solar_uncertainty': None, 'seed': None})
     if status != 200:
         raise RuntimeError(msg)
@@ -55,4 +56,5 @@ if __name__ == '__main__':
     print(json.dumps(kpis, indent=1))
     print('wall seconds', round(wall))
     if out:
-        json.dump({'scenario': scen, 'controller': name, 'kpis': kpis, 'trace': trace, 'wall_s': wall, 'decisions': getattr(ctl, 'log', [])}, open(out, 'w'))
+        json.dump({'scenario': scen, 'controller': name, 'kpis': kpis, 'trace': trace, 'wall_s': wall,
+                   'decisions': getattr(ctl, 'log', [])}, open(out, 'w'))

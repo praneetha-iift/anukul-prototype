@@ -1,0 +1,16 @@
+{
+ "2019Floor2.csv": {
+  "light_kwh": 37374.3141576479,
+  "after_hours_kwh": 5534.750274510212,
+  "unocc_kwh": 7789.371381972194,
+  "after_hours_share": 0.14808968135613632,
+  "unocc_share": 0.20841509891301258
+ },
+ "2019Floor7.csv": {
+  "light_kwh": 50915.23047673854,
+  "after_hours_kwh": 14735.281874715562,
+  "unocc_kwh": 19223.64988360251,
+  "after_hours_share": 0.2894081345943748,
+  "unocc_share": 0.37756187497540933
+ }
+}

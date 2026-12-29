@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anukul Control Room</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Anukul is an adaptive HVAC decision layer for existing buildings in India: it senses temperature, CO2, occupancy and weather every 15 minutes, decides with explainable rules, acts through BACnet with the facility manager in control, shifts load away from DISCOM peak hours, and verifies savings. Prototype for Schneider Electric Yuva Yodha, Challenge 02 Smart Buildings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap">
+<style>
+/* Layout: product dashboard. Sticky header, tab bar, cards. Calm neutrals, one jade accent; temperature and status drive the only other colours. */
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --sunken:#f0f2f5; --ink:#101418; --muted:#667085; --faint:#98a2b3; --line:#e4e7ec;
+  --accent:#12806a; --accent-soft:#e3f3ef; --accent-ink:#ffffff;
+  --cold:#3e74d6; --ok:#12806a; --warm:#d98324; --hot:#d1462f; --grid:#7a4fd0;
+  --base:#a3adb9;
+  --shadow:0 1px 2px rgba(16,20,24,.04),0 1px 1px rgba(16,20,24,.02);
+  --f-sans:"Geist","Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono:"Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r:12px; --r-sm:8px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b0e12; --surface:#12161c; --sunken:#0f1318; --ink:#e7ebf0; --muted:#97a1ae; --faint:#6b7583; --line:#232a33;
+  --accent:#3cc6a6; --accent-soft:#12302a; --accent-ink:#04130f;
+  --cold:#6b9cf0; --ok:#3cc6a6; --warm:#f0a347; --hot:#f2735c; --grid:#a98bf0; --base:#5e6875;
+  --shadow:none; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b0e12; --surface:#12161c; --sunken:#0f1318; --ink:#e7ebf0; --muted:#97a1ae; --faint:#6b7583; --line:#232a33;
+  --accent:#3cc6a6; --accent-soft:#12302a; --accent-ink:#04130f;
+  --cold:#6b9cf0; --ok:#3cc6a6; --warm:#f0a347; --hot:#f2735c; --grid:#a98bf0; --base:#5e6875;
+  --shadow:none; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:1240px;margin:0 auto;display:grid;gap:16px}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);margin:0 calc(-1*max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-left,0px)) 0}
+.top-in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand b{font-size:16px;letter-spacing:-.01em}
+.brand span{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input[type=number],input[type=text]{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:7px 10px;box-shadow:var(--shadow)}
+select{appearance:none;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23667085' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;padding-right:30px;cursor:pointer}
+.seg{display:inline-flex;background:var(--sunken);border:1px solid var(--line);border-radius:var(--r-sm);padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:6px;color:var(--muted);cursor:pointer;font-weight:500;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabs{max-width:1240px;margin:8px auto 0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:0;background:none;padding:10px 14px;color:var(--muted);font-weight:500;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;min-width:0}
+.card-h{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1,h2,h3{margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:24px;font-weight:600}
+h2{font-size:15px;font-weight:600}
+h3{font-size:14px;font-weight:600}
+.sub{color:var(--muted);font-size:13px}
+.lead{font-size:15px;max-width:78ch;margin:0}
+.note{color:var(--muted);font-size:12.5px;max-width:95ch;margin:0}
+.intro{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between;padding-top:18px}
+.intro p{margin:4px 0 0;color:var(--muted);max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{padding:14px 16px;display:grid;gap:2px}
+.kpi .l{font-size:12px;color:var(--muted);font-weight:500}
+.kpi .v{font-family:var(--f-mono);font-size:24px;font-weight:500;letter-spacing:-.02em}
+.kpi .v small{font-size:14px;color:var(--muted)}
+.kpi .d{font-size:12px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.good{background:var(--accent-soft);color:var(--ok)}
+.pill.bad{background:color-mix(in srgb,var(--hot) 14%,transparent);color:var(--hot)}
+.pill.warn{background:color-mix(in srgb,var(--warm) 16%,transparent);color:var(--warm)}
+.pill.flat{background:var(--sunken);color:var(--muted)}
+.pill.grid{background:color-mix(in srgb,var(--grid) 14%,transparent);color:var(--grid)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start}
+.grid-eq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:960px){.grid2,.grid-eq{grid-template-columns:minmax(0,1fr)}}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:6px 12px;cursor:pointer;font-weight:500;font-size:13px}
+.btn:hover{background:var(--sunken)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:var(--hot);border-color:var(--hot);color:#fff}
+.btn.big{padding:10px 16px;font-size:14px;border-radius:9px}
+/* status banner */
+.banner{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface)}
+.banner.on{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:linear-gradient(0deg,var(--accent-soft),var(--accent-soft))}
+.banner.off{border-color:color-mix(in srgb,var(--hot) 45%,var(--line));background:color-mix(in srgb,var(--hot) 8%,var(--surface))}
+.banner .st{display:flex;align-items:center;gap:10px;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+/* zones */
+.zones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.zone{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px;background:var(--surface)}
+.zone .t{font-family:var(--f-mono);font-size:22px;font-weight:500}
+.zone .row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 6px;font-size:12px;color:var(--muted)}
+.switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;color:var(--muted)}
+.switch input{accent-color:var(--accent)}
+/* alerts / feed */
+.list{display:grid;gap:10px}
+.feed{display:grid;gap:10px;max-height:760px;overflow:auto;margin:0 -6px;padding:0 6px}
+.act{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px;background:var(--surface)}
+.act.new{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.act.alert{border-left:0}
+.act-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.act-h time{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.act p{margin:0}
+.act .why{color:var(--muted);font-size:13px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.status{font-size:12.5px;font-weight:600}
+.status.ok{color:var(--ok)} .status.no{color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:24px 16px;border:1px dashed var(--line);border-radius:10px;font-size:13px}
+/* plan + charts */
+.plan svg,.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.ramp{width:120px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--cold),var(--ok) 45%,var(--warm) 75%,var(--hot))}
+.timeline{display:flex;gap:12px;align-items:center;margin-top:14px}
+.play{width:36px;height:36px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;cursor:pointer;flex:none}
+.play svg{width:14px;height:14px}
+.timeline input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.clock{font-family:var(--f-mono);font-size:15px;font-weight:500;min-width:52px;text-align:right}
+.chart{cursor:pointer}
+/* tables */
+.tablewrap{overflow-x:auto;margin:0 -18px;padding:0 18px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+td.wrap{white-space:normal;min-width:220px}
+th{font-weight:500;color:var(--muted);font-size:12px}
+tr.grp td{border-top:1px solid var(--line)}
+/* bars */
+.bars{display:grid;gap:10px}
+.brow{display:grid;grid-template-columns:200px minmax(0,1fr) 72px;gap:12px;align-items:center;font-size:13px}
+@media (max-width:620px){.brow{grid-template-columns:110px minmax(0,1fr) 56px}}
+.track{position:relative;height:18px;background:var(--sunken);border-radius:4px}
+.track .zero{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--faint)}
+.track .b{position:absolute;height:6px;border-radius:3px}
+.city{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase;margin:8px 0 -2px}
+/* forms */
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:700px){.form{grid-template-columns:minmax(0,1fr)}}
+.field{display:grid;gap:6px}
+.field label{font-size:12.5px;font-weight:500;color:var(--muted)}
+.field select,.field input{width:100%}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:13px}
+.check input{accent-color:var(--accent);margin-top:3px}
+.result{display:grid;gap:10px}
+.step{display:flex;gap:10px;align-items:flex-start}
+.step .n{width:24px;height:24px;border-radius:50%;background:var(--accent-soft);color:var(--ok);display:grid;place-items:center;font-weight:600;font-size:12px;flex:none}
+.facts{display:grid;gap:6px;font-size:13px}
+.facts div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.facts span:last-child{font-family:var(--f-mono);text-align:right}
+.bignum{font-family:var(--f-mono);font-size:30px;font-weight:500;letter-spacing:-.02em}
+.stack{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--sunken);margin:10px 0 8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+footer{color:var(--faint);font-size:12px;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;padding-top:8px}
+footer a{color:var(--muted)}
+.static{font-size:13px}
+.static table{font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="var(--accent)"/><path d="M6 15.5c2.4-5 5.2-7.5 7-7.5s4.6 2.5 7 7.5" stroke="var(--accent-ink)" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="13" cy="17.5" r="2" fill="var(--accent-ink)"/></svg>
+      <b>Anukul</b><span data-i18n="bsub">Demo office · 5 zones · 1,663 m²</span>
+    </div>
+    <div class="controls">
+      <select id="scen" aria-label="Choose a day to replay"></select>
+      <div class="seg" role="group" aria-label="Language">
+        <button id="l-en" aria-pressed="true">EN</button>
+        <button id="l-hi" aria-pressed="false" lang="hi">हिंदी</button>
+      </div>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-v="today" aria-selected="true" data-i18n="t_today">Today</button>
+    <button role="tab" data-v="replay" aria-selected="false" data-i18n="t_replay">Live replay</button>
+    <button role="tab" data-v="grid" aria-selected="false" data-i18n="t_grid">Grid mode</button>
+    <button role="tab" data-v="report" aria-selected="false" data-i18n="t_report">Savings report</button>
+    <button role="tab" data-v="results" aria-selected="false" data-i18n="t_results">Test results</button>
+    <button role="tab" data-v="real" aria-selected="false" data-i18n="t_real">Real building</button>
+    <button role="tab" data-v="prefs" aria-selected="false" data-i18n="t_settings">Settings</button>
+    <button role="tab" data-v="setup" aria-selected="false" data-i18n="t_setup">Setup check</button>
+    <button role="tab" data-v="about" aria-selected="false" data-i18n="t_about">About</button>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<!-- TODAY -->
+<section id="v-today" data-view style="display:grid;gap:16px">
+  <div class="intro"><div><h1 data-i18n="today_h">Today</h1><p data-i18n="today_p">What needs your attention right now, in plain words. Drag the time to see how the day unfolds.</p></div>
+    <div class="timeline" style="margin:0;min-width:300px;flex:1;max-width:520px"><span class="sub" data-i18n="simtime">Simulated time</span><input id="time2" type="range" min="0" max="95" value="56" aria-label="Simulated time"><span class="clock" id="clock2">14:15</span></div></div>
+  <div id="banner" class="banner on" role="status"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card"><div class="card-h"><div><h2 data-i18n="rooms_h">Rooms</h2><div class="sub" data-i18n="rooms_s">Status against your comfort and CO2 limits. Untick a room to take manual control of it.</div></div></div>
+      <div class="zones" id="zones"></div></div>
+    <div class="card"><div class="card-h"><div><h2 data-i18n="att_h">Needs attention</h2><div class="sub" id="attcount"></div></div><span class="sub" id="modehint"></span></div>
+      <div class="list" id="alerts"></div></div>
+  </div>
+</section>
+
+<!-- REPLAY -->
+<section id="v-replay" data-view hidden style="display:grid;gap:16px">
+  <div class="intro"><div><h1 data-i18n="t_replay">Live replay</h1><p data-i18n="replay_p">A simulated office day under its normal controls and under Anukul. Press play and watch the actions arrive.</p></div>
+    <div class="seg" role="group" aria-label="Approval mode"><button id="m-approve" aria-pressed="true" data-i18n="ask">Ask me first</button><button id="m-auto" aria-pressed="false" data-i18n="auto">Autopilot</button></div></div>
+  <div class="grid2">
+    <div class="card plan">
+      <div class="card-h"><div><h2 data-i18n="plan_h">Floor plan</h2><div class="sub" id="plansub"></div></div>
+        <div class="seg" role="group" aria-label="Which run to show"><button id="r-base" aria-pressed="false" data-i18n="normal">Normal controls</button><button id="r-anu" aria-pressed="true" data-i18n="withA">With Anukul</button></div></div>
+      <svg id="plan" viewBox="0 0 640 380" role="img" aria-label="Floor plan with live zone temperature and CO2"></svg>
+      <div class="legend" style="margin-top:10px"><span class="ramp"></span><span>18 °C</span><span data-i18n="band">comfort 20–24 °C</span><span>26 °C</span></div>
+      <div class="timeline">
+        <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 14 14"><path id="playicon" d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg></button>
+        <input id="time" type="range" min="0" max="95" value="56" aria-label="Time of day">
+        <span class="clock" id="clock">14:15</span>
+      </div>
+      <div class="chart" id="chartbox" title="Click to jump to a time" style="margin-top:12px">
+        <svg id="pchart" viewBox="0 0 720 158" role="img" aria-label="HVAC power through the day, normal controls and Anukul"></svg>
+        <div class="legend"><span><i style="background:var(--base)"></i><span data-i18n="normal">Normal controls</span></span><span><i style="background:var(--accent)"></i><span data-i18n="withA">With Anukul</span></span><span id="daytot" class="mono"></span></div>
+      </div>
+    </div>
+    <div class="card"><div class="card-h"><div><h2 data-i18n="actions_h">Actions</h2><div class="sub" id="feedcount"></div></div></div><div id="feed" class="feed"></div></div>
+  </div>
+</section>
+
+<!-- GRID -->
+<section id="v-grid" data-view hidden style="display:grid;gap:16px">
+  <div class="intro"><div><h1 data-i18n="t_grid">Grid mode</h1><p data-i18n="grid_p">On hot days Anukul pre-cools the building in the cheaper afternoon solar hours, then cuts AC load during the DISCOM peak window, keeping rooms inside the comfort band.</p></div>
+    <select id="gscen" aria-label="Choose grid test"></select></div>
+  <div class="kpis" id="gkpis"></div>
+  <div class="card chart">
+    <div class="card-h"><div><h2 id="gtitle"></h2><div class="sub" id="gsub"></div></div></div>
+    <svg id="gchart" viewBox="0 0 900 260" role="img" aria-label="HVAC power on a hot day: normal controls, Anukul, Anukul with Grid mode"></svg>
+    <div class="legend"><span><i style="background:var(--base)"></i><span data-i18n="normal">Normal controls</span></span><span><i style="background:var(--accent)"></i>Anukul Comfort</span><span><i style="background:var(--grid)"></i>Anukul + Grid mode</span><span><i style="background:color-mix(in srgb,var(--grid) 25%,transparent);height:10px"></i><span data-i18n="peakwin">DISCOM peak window</span></span></div>
+  </div>
+  <div class="grid-eq">
+    <div class="card"><h2 style="margin-bottom:10px" data-i18n="how_h">How a grid event runs</h2>
+      <div class="result">
+        <div class="step"><span class="n">1</span><div><b data-i18n="g1">05:00 · Plan.</b> <span data-i18n="g1t">If the forecast peak is above 26 °C, Anukul schedules the event for the DISCOM peak window (default 14:00–17:00).</span></div></div>
+        <div class="step"><span class="n">2</span><div><b data-i18n="g2">12:00–14:00 · Pre-cool.</b> <span data-i18n="g2t">Rooms are cooled to 22.8 °C during solar hours, when ToD tariffs are 10–20% cheaper.</span></div></div>
+        <div class="step"><span class="n">3</span><div><b data-i18n="g3">14:00–17:00 · Shed.</b> <span data-i18n="g3t">Rooms coast at 24 °C, the top of the comfort band; supply air is warmed to 14 °C and fresh air is held at the CO2 limit.</span></div></div>
+        <div class="step"><span class="n">4</span><div><b data-i18n="g4">17:00 · Resume.</b> <span data-i18n="g4t">Normal Anukul control returns. The facility manager can cancel any event with one tap.</span></div></div>
+      </div></div>
+    <div class="card"><h2 style="margin-bottom:10px" data-i18n="bill_h">What it means for the bill</h2><div class="facts" id="gbill"></div>
+      <p class="note" style="margin-top:10px">Tariff source: Ministry of Power, Electricity (Rights of Consumers) Amendment Rules 2023 (PIB, 23 Jun 2023): Time-of-Day tariff for commercial and industrial consumers from 1 April 2024; peak-hour tariff 10–20% above normal, solar-hour tariff 10–20% below. Bill figures use the tariff and area in Settings.</p></div>
+  </div>
+</section>
+
+<!-- REPORT -->
+<section id="v-report" data-view hidden style="display:grid;gap:16px">
+  <div class="intro"><div><h1 data-i18n="t_report">Savings report</h1><p data-i18n="rep_p">The report a facility manager forwards to management: energy, money, CO2 and comfort, against the building's own baseline.</p></div>
+    <div class="controls"><select id="rscen" aria-label="Choose test period"></select><select id="rmode" aria-label="Choose mode"><option value="comfort">Anukul Comfort</option><option value="eco">Anukul Eco</option></select></div></div>
+  <div class="card" id="report"></div>
+</section>
+
+<!-- RESULTS -->
+<section id="v-results" data-view hidden style="display:grid;gap:16px">
+  <div class="card" style="display:grid;gap:16px"><p class="lead" id="klead"></p>
+    <div class="legend"><span><i style="background:var(--accent);height:8px"></i>HVAC energy change (Comfort mode)</span><span><i style="background:var(--cold);height:8px"></i>Thermal discomfort change</span><span>Left of the line = better than normal controls</span></div>
+    <div class="bars" id="kbars"></div></div>
+  <div class="card"><div class="card-h"><div><h2>Every test period</h2><div class="sub">BOPTEST multizone office, scored by BOPTEST's own KPI calculator</div></div></div>
+    <div class="tablewrap"><table id="ktable"></table></div>
+    <p class="note" style="margin-top:12px">Energy is HVAC electricity per m². Thermal discomfort is kelvin-hours outside 20–24 °C while occupied, summed over 5 zones. Air quality is ppm-hours above the 894 ppm CO2 limit. Chicago is the official test case (14 days per period). New Delhi swaps in ISHRAE-2014 weather with the Chicago-sized plant unchanged; its periods are shorter because the simulation stalled later in those windows.</p></div>
+  <div class="card"><div class="card-h"><div><h2>Across India's climate zones</h2><div class="sub">ECBC climate zones. Measured where we ran a test; otherwise an estimated range from the closest measured case.</div></div></div>
+    <div class="tablewrap"><table id="czones"></table></div></div>
+</section>
+
+<!-- REAL -->
+<section id="v-real" data-view hidden style="display:grid;gap:16px">
+  <div class="card"><p class="lead">A year of minute-by-minute data from a real office building in Bangkok (CU-BEMS, 2019), a climate close to Mumbai or Chennai. Anukul's rules ask three questions: is the AC running in an empty room, is it over-cooling an occupied room, and are lights on after hours?</p></div>
+  <div class="grid-eq" id="floors"></div>
+  <p class="note">Empty-room AC and after-hours lighting are measured. Over-cooling saving is an estimate using BEE's ~6% of AC electricity per 1 °C raise (upper) and half that (lower), up to 4 °C below 24 °C. Source: CU-BEMS, Chulalongkorn University, CC BY 4.0.</p>
+</section>
+
+<!-- SETTINGS -->
+<section id="v-prefs" data-view hidden style="display:grid;gap:16px">
+  <div class="intro"><div><h1 data-i18n="t_settings">Settings</h1><p data-i18n="set_p">Your limits are hard rules: Anukul never goes outside them. Changes apply from the next 15-minute cycle; in this demo they update the Today screen, report and bill figures.</p></div>
+    <button class="btn" id="resetset" data-i18n="reset">Reset to defaults</button></div>
+  <div class="card"><div class="card-h"><h2 data-i18n="zones_h">Comfort limits by room</h2></div>
+    <div class="tablewrap"><table id="zset"></table></div></div>
+  <div class="grid-eq">
+    <div class="card"><h2 style="margin-bottom:12px" data-i18n="ctl_h">Control</h2><div class="form" style="grid-template-columns:minmax(0,1fr)">
+      <div class="field"><label for="s-approval" data-i18n="approval">When can Anukul act on its own?</label><select id="s-approval"><option value="ask">Ask me first for every change</option><option value="small">Small changes (up to 1 °C) automatically, ask for the rest</option><option value="auto">Autopilot: act automatically, tell me after</option></select></div>
+      <div class="form">
+        <div class="field"><label for="s-open" data-i18n="open">Office opens</label><input id="s-open" type="text" value="06:00" inputmode="numeric"></div>
+        <div class="field"><label for="s-close" data-i18n="close">Office closes</label><input id="s-close" type="text" value="19:00" inputmode="numeric"></div>
+        <div class="field"><label for="s-co2" data-i18n="co2lim">CO2 limit (ppm)</label><input id="s-co2" type="number" min="600" max="1200" step="10" value="894"></div>
+        <div class="field"><label for="s-wknd" data-i18n="wknd">Weekends and holidays</label><select id="s-wknd"><option value="off">AC off (unless booked)</option><option value="setback">Setback to 28 °C</option><option value="normal">Same as weekdays</option></select></div>
+      </div></div></div>
+    <div class="card"><h2 style="margin-bottom:12px" data-i18n="gridset_h">Grid and tariff</h2><div class="form" style="grid-template-columns:minmax(0,1fr)">
+      <label class="check"><input type="checkbox" id="s-grid" checked> <span data-i18n="gridjoin">Take part in DISCOM peak events (pre-cool, then shed load at peak)</span></label>
+      <div class="form">
+        <div class="field"><label for="s-peak" data-i18n="peak">Peak window</label><select id="s-peak"><option>14:00–17:00</option><option>15:00–18:00</option><option>18:00–22:00</option></select></div>
+        <div class="field"><label for="s-tariff" data-i18n="tariff">Tariff (₹ per kWh)</label><input id="s-tariff" type="number" min="1" max="30" step="0.5" value="10"></div>
+        <div class="field"><label for="s-area" data-i18n="area">Building floor area (m²)</label><input id="s-area" type="number" min="100" max="500000" step="100" value="10000"></div>
+        <div class="field"><label for="s-peakx" data-i18n="peakx">Peak-hour tariff uplift</label><select id="s-peakx"><option value="0.2">+20%</option><option value="0.1">+10%</option></select></div>
+      </div>
+      <p class="note" data-i18n="privacy">Privacy: Anukul uses room-level counts from CO2 and presence sensors only. No cameras, no names, no personal data. Data stays on the on-site gateway.</p></div></div>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section id="v-setup" data-view hidden style="display:grid;gap:16px">
+  <div class="intro"><div><h1 data-i18n="t_setup">Setup check</h1><p data-i18n="setup_p">Will Anukul work with your building? Answer five questions to see what it can control, what you would need, and the payback.</p></div></div>
+  <div class="grid-eq">
+    <form class="card" id="setupform"><div class="form">
+      <div class="field"><label for="q-type">Building type</label><select id="q-type"><option value="office">Office</option><option value="campus">Campus / institute</option><option value="bank">Bank branch / retail</option><option value="hospital">Hospital</option><option value="mall">Mall</option></select></div>
+      <div class="field"><label for="q-ac">How is the building cooled?</label><select id="q-ac"><option value="central">Central plant (chiller + AHUs)</option><option value="vrf">VRF / VRV system</option><option value="split">Split ACs only</option></select></div>
+      <div class="field"><label for="q-bms">Building management system</label><select id="q-bms"><option value="se">Schneider EcoStruxure Building Operation</option><option value="other">Another BMS (Honeywell, Siemens, JCI…)</option><option value="none">No BMS</option><option value="dk">Not sure</option></select></div>
+      <div class="field"><label for="q-proto">Protocol</label><select id="q-proto"><option value="bacnet">BACnet/IP</option><option value="modbus">Modbus</option><option value="none">None / not sure</option></select></div>
+      <div class="field"><label for="q-area">Floor area (m²)</label><input id="q-area" type="number" min="100" step="100" value="10000"></div>
+      <div class="field"><label for="q-rooms">Rooms without sensors</label><input id="q-rooms" type="number" min="0" step="1" value="30"></div>
+      <div class="field"><label for="q-bill">Monthly electricity bill (₹)</label><input id="q-bill" type="number" min="1000" step="1000" value="1500000"></div>
+      <div class="field"><label for="q-climate">Climate</label><select id="q-climate"><option value="composite">Composite (Delhi, Lucknow)</option><option value="warmhumid">Warm-humid (Mumbai, Chennai, Kolkata)</option><option value="hotdry">Hot-dry (Ahmedabad, Jaipur)</option><option value="temperate">Temperate (Bengaluru, Pune)</option><option value="cold">Cold (Shimla, Srinagar)</option></select></div>
+    </div><div style="margin-top:14px"><button class="btn primary big" type="submit" data-i18n="check">Check my building</button></div></form>
+    <div class="card" id="setupres" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ABOUT (static text, readable without JavaScript) -->
+<section id="v-about" data-view hidden class="card static" style="display:grid;gap:12px">
+__STATIC__
+</section>
+
+<footer>
+  <span>Anukul prototype · Schneider Electric Yuva Yodha, Challenge 02 Smart Buildings</span>
+  <span>Simulation: BOPTEST (IBPSA) · Real data: CU-BEMS · <a href="https://github.com/praneetha-iift/anukul-prototype">Source code</a> · <a href="https://docs.google.com/spreadsheets/d/1r1cPZEMaqTKh4z1tcawjWL4WViwfuMOuGf040dcy2pA">Appendix</a></span>
+</footer>
+</main>
+<noscript><p style="padding:16px">This page needs JavaScript for the interactive console. The full summary is in the About section above.</p></noscript>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const ZONES = [['nor','North'],['eas','East'],['sou','South'],['wes','West'],['cor','Core']];
+const ZN = Object.fromEntries(ZONES);
+const ZN_HI = {nor:'उत्तर',eas:'पूर्व',sou:'दक्षिण',wes:'पश्चिम',cor:'मध्य'};
+const LEVER = {
+  night:{name:'Night pre-cool', hi:'रात में प्री-कूलिंग', color:'--cold', why:'Cooler outside than inside before work starts, so fans flush the building with free night air.'},
+  sat:{name:'Supply-air reset', hi:'सप्लाई-एयर रीसेट', color:'--warm', why:'No room needs strong cooling, so the air handler sends slightly warmer air. Less chilling, less reheating.'},
+  dcv:{name:'Fresh air on demand', hi:'ज़रूरत के हिसाब से ताज़ी हवा', color:'--ok', why:'Outdoor air follows how many people are in and the measured CO2, not one fixed setting.'},
+  guard:{name:'Comfort guard', hi:'आराम सुरक्षा', color:'--hot', why:'Keeps every room a little inside its comfort limits so no one is too hot or too cold.'},
+  grid:{name:'Grid mode', hi:'ग्रिड मोड', color:'--grid', why:'Shifts AC load out of the DISCOM peak window while keeping rooms inside the comfort band.'}
+};
+const SCEN = {chicago_all:'All 5 official periods',typical_cool_day:'Typical summer',peak_cool_day:'Peak summer',mix_day:'Spring / autumn',typical_heat_day:'Typical winter',peak_heat_day:'Peak winter',
+  delhi_peak_cool:'Peak summer (May)',delhi_monsoon:'Monsoon (Aug)',delhi_spring:'Spring (Mar)'};
+const I18N = {
+ hi:{bsub:'डेमो ऑफ़िस · 5 ज़ोन · 1,663 m²',t_today:'आज',t_replay:'लाइव रीप्ले',t_grid:'ग्रिड मोड',t_report:'बचत रिपोर्ट',t_results:'टेस्ट नतीजे',t_real:'असली बिल्डिंग',t_settings:'सेटिंग्स',t_setup:'सेटअप जाँच',t_about:'परिचय',
+  today_h:'आज',today_p:'अभी किस चीज़ पर ध्यान देना है, आसान शब्दों में। दिन कैसे बीतता है, यह देखने के लिए समय खिसकाएँ।',simtime:'सिमुलेटेड समय',
+  rooms_h:'कमरे',rooms_s:'आपकी आराम और CO2 सीमाओं के हिसाब से स्थिति। किसी कमरे को खुद चलाने के लिए उसका निशान हटाएँ।',att_h:'ध्यान दें',
+  replay_p:'एक सिमुलेटेड ऑफ़िस दिन, सामान्य कंट्रोल और अनुकूल के साथ। प्ले दबाएँ और सुझाव आते देखें।',ask:'पहले मुझसे पूछें',auto:'ऑटोपायलट',plan_h:'फ़्लोर प्लान',normal:'सामान्य कंट्रोल',withA:'अनुकूल के साथ',band:'आराम 20–24 °C',actions_h:'सुझाव',
+  grid_p:'गर्म दिनों में अनुकूल दोपहर के सस्ते सोलर घंटों में बिल्डिंग को पहले से ठंडा करता है, फिर डिस्कॉम पीक समय में AC का लोड घटाता है, और कमरे आराम सीमा में रहते हैं।',peakwin:'डिस्कॉम पीक समय',how_h:'ग्रिड इवेंट कैसे चलता है',bill_h:'बिल पर असर',
+  g1:'05:00 · योजना।',g1t:'अगर अनुमानित तापमान 26 °C से ऊपर है, तो अनुकूल पीक समय (14:00–17:00) के लिए इवेंट तय करता है।',g2:'12:00–14:00 · पहले से ठंडा करना।',g2t:'सोलर घंटों में, जब बिजली 10–20% सस्ती होती है, कमरों को 22.8 °C तक ठंडा किया जाता है।',g3:'14:00–17:00 · लोड घटाना।',g3t:'कमरे 24 °C पर रहते हैं, सप्लाई हवा 14 °C तक गरम होती है, और ताज़ी हवा CO2 सीमा पर रखी जाती है।',g4:'17:00 · सामान्य।',g4t:'सामान्य कंट्रोल लौट आता है। फ़ैसिलिटी मैनेजर एक टैप में इवेंट रद्द कर सकते हैं।',
+  rep_p:'वह रिपोर्ट जो फ़ैसिलिटी मैनेजर मैनेजमेंट को भेजते हैं: बिजली, पैसा, CO2 और आराम, बिल्डिंग की अपनी तुलना में।',
+  set_p:'आपकी सीमाएँ पक्के नियम हैं: अनुकूल इनके बाहर कभी नहीं जाता। बदलाव अगले 15-मिनट चक्र से लागू होते हैं।',reset:'डिफ़ॉल्ट पर लौटें',zones_h:'हर कमरे की आराम सीमा',ctl_h:'कंट्रोल',approval:'अनुकूल खुद कब बदलाव कर सकता है?',open:'ऑफ़िस खुलता है',close:'ऑफ़िस बंद होता है',co2lim:'CO2 सीमा (ppm)',wknd:'छुट्टी और वीकेंड',gridset_h:'ग्रिड और टैरिफ़',gridjoin:'डिस्कॉम पीक इवेंट में हिस्सा लें (पहले ठंडा करें, फिर पीक पर लोड घटाएँ)',peak:'पीक समय',tariff:'टैरिफ़ (₹ प्रति kWh)',area:'बिल्डिंग का क्षेत्रफल (m²)',peakx:'पीक टैरिफ़ बढ़ोतरी',privacy:'प्राइवेसी: अनुकूल सिर्फ़ CO2 और प्रेज़ेंस सेंसर से कमरे में लोगों की गिनती लेता है। कोई कैमरा नहीं, कोई नाम नहीं, कोई निजी डेटा नहीं।',
+  setup_p:'क्या अनुकूल आपकी बिल्डिंग में चलेगा? पाँच सवालों के जवाब दें और देखें कि यह क्या कंट्रोल कर सकता है और पैसा कितने समय में वसूल होगा।',check:'मेरी बिल्डिंग जाँचें',
+  on:'अनुकूल चालू है',off:'अनुकूल रुका हुआ है: पूरा कंट्रोल BMS के पास',take:'कंट्रोल अपने हाथ में लें',resume:'अनुकूल फिर शुरू करें',apply:'लागू करें',schedule:'बाद में',dismiss:'हटाएँ',applied:'लागू किया',sched:'कल के लिए तय',dismissed:'हटाया गया',
+  comfy:'आरामदायक',warm:'ज़्यादा गर्म',cold:'ज़्यादा ठंडा',co2h:'CO2 ज़्यादा',manual:'मैनुअल',auto_on:'अनुकूल',nothing:'सब ठीक है। अभी कुछ करने की ज़रूरत नहीं।'}
+};
+let LANG = 'en';
+const T = (k, en) => (LANG==='hi' && I18N.hi[k]) ? I18N.hi[k] : en;
+
+// ---------- state
+const DEF = {approval:'ask', open:'06:00', close:'19:00', co2:894, wknd:'off', grid:true, peak:'14:00–17:00', tariff:10, area:10000, peakx:0.2,
+  zones:{nor:{min:20,max:24,mode:'comfort',on:true},eas:{min:20,max:24,mode:'comfort',on:true},sou:{min:20,max:24,mode:'comfort',on:true},wes:{min:20,max:24,mode:'comfort',on:true},cor:{min:20,max:24,mode:'comfort',on:true}}};
+let S; try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem('anukul-settings') || '{}')); } catch(e) { S = structuredClone(DEF); }
+const save = () => { try { localStorage.setItem('anukul-settings', JSON.stringify(S)); } catch(e) {} };
+let key = Object.keys(D.replay)[0], run = 'anukul', t = 56, playing = null, paused = false;
+const decisions = {};
+const auto = () => S.approval === 'auto';
+function toast(msg){ const d = document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(), 2400); }
+
+// ---------- helpers
+const hhmm = i => { const m = (i+1)*15; return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); };
+const fmtH = h => String(Math.floor(h)%24).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
+const inr = v => '₹' + Math.round(v).toLocaleString('en-IN');
+function hex(c){ const m = c.replace('#',''); return [0,2,4].map(i => parseInt(m.slice(i,i+2),16)); }
+function mix(a,b,f){ const A = hex(a), B = hex(b); return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*f)).join(',')+')'; }
+function tColor(T){ const s = [[18,css('--cold')],[21.5,css('--ok')],[24,css('--warm')],[26,css('--hot')]];
+  if (T <= s[0][0]) return s[0][1]; if (T >= s[3][0]) return s[3][1];
+  for (let i=0;i<3;i++) if (T <= s[i+1][0]) return mix(s[i][1], s[i+1][1], (T-s[i][0])/(s[i+1][0]-s[i][0])); }
+const pill = (pct, goodIfDown=true) => { const r = Math.round(pct); const cls = Math.abs(pct)<0.5 ? 'flat' : ((pct<0)===goodIfDown ? 'good' : 'bad');
+  return `<span class="pill ${cls}">${r>0?'+':''}${r}%</span>`; };
+const toH = s => { const [h,m] = String(s).split(':').map(Number); return (h||0) + (m||0)/60; };
+const zname = z => LANG==='hi' ? ZN_HI[z] : ZN[z];
+const nice = s => s.replace(/ - /g,' → ').replace(/->/g,'→').replace(/\b(cor|eas|nor|sou|wes)\b/g, m => ZN[m]).replace(/(\d) C\b/g,'$1\u00a0°C')
+  .replace(/outdoor-air damper (0\.\d+)/, (m,v) => 'outdoor-air damper '+Math.round(v*100)+'% open').replace(/outdoor air to (0\.\d+)/, (m,v) => 'outdoor air to '+Math.round(v*100)+'% damper')
+  .replace(/IAQ guard on:/,'Air-quality guard:').replace(/IAQ guard:/,'Air-quality guard:').replace(/ rising/,'').replace(/\(target (\d+)\)/,'(target $1 ppm)')
+  .replace(/zone\(s\)/,'zones').replace(/^(\w)/, c => c.toUpperCase());
+
+// ---------- selectors
+Object.entries(D.replay).forEach(([k,r]) => { const o = document.createElement('option'); o.value = k; o.textContent = `${r.city.split(' (')[0]} · ${SCEN[r.scenario]||r.scenario}${r.grid?' · Grid':''}`; $('#scen').appendChild(o); });
+$('#scen').onchange = () => { key = $('#scen').value; renderLive(); };
+
+function groups(){ const dec = D.replay[key].decisions, g = [];
+  dec.forEach(d => { const last = g[g.length-1];
+    if (last && last.lever===d.lever && d.h - last.h1 <= 0.5) { last.h1 = d.h; last.texts.push(d.text); }
+    else g.push({lever:d.lever, h0:d.h, h1:d.h, texts:[d.text]}); });
+  return g; }
+const st = () => decisions[key] || (decisions[key] = {});
+
+// ---------- TODAY
+function banner(){
+  const b = $('#banner'), mode = {ask:T('ask','Ask me first'), small:'Small changes automatic', auto:T('auto','Autopilot')}[S.approval];
+  b.className = 'banner ' + (paused ? 'off' : 'on');
+  b.innerHTML = paused
+    ? `<div class="st"><span class="dot" style="background:var(--hot)"></span>${T('off','Anukul is paused: the BMS has full control')}</div><button class="btn primary big" id="bres">${T('resume','Resume Anukul')}</button>`
+    : `<div class="st"><span class="dot" style="background:var(--ok)"></span>${T('on','Anukul is on')} · <span class="sub" style="font-weight:500">${mode}${S.grid?' · Grid mode ready':''}</span></div><button class="btn danger big" id="btake">${T('take','Take control')}</button>`;
+  const x = $('#bres') || $('#btake'); x.onclick = () => { paused = !paused; toast(paused ? 'All overrides released. The BMS is back in full control.' : 'Anukul resumed. It acts from the next 15-minute cycle.'); renderToday(); };
+}
+function kpis(){
+  const R = D.replay[key], b = R.baseline, a = R.anukul;
+  const eb = b.P.slice(0,t+1).reduce((s,v)=>s+v,0)/4, ea = a.P.slice(0,t+1).reduce((s,v)=>s+v,0)/4;
+  const inBand = x => ZONES.filter(([z]) => x.T[z][t] >= S.zones[z].min-0.05 && x.T[z][t] <= S.zones[z].max+0.05).length;
+  const co2 = x => Math.max(...ZONES.map(([z]) => x.CO2[z][t]));
+  const nAct = groups().filter(g => g.h0 <= (t+1)*0.25 + 1e-6).length;
+  $('#kpis').innerHTML = `
+    <div class="card kpi"><span class="l">HVAC energy so far today</span><span class="v">${ea.toFixed(0)} <small>kWh</small></span><span class="d">${eb>0.5?pill(100*(ea-eb)/eb):''} vs ${eb.toFixed(0)} kWh normal</span></div>
+    <div class="card kpi"><span class="l">Rooms within your limits</span><span class="v">${inBand(a)}<small> / 5</small></span><span class="d">${inBand(b)} / 5 under normal controls</span></div>
+    <div class="card kpi"><span class="l">Highest CO2 now</span><span class="v">${co2(a)} <small>ppm</small></span><span class="d">${co2(b)} ppm normal · limit ${S.co2}</span></div>
+    <div class="card kpi"><span class="l">Actions so far</span><span class="v">${nAct}</span><span class="d">Outdoor ${a.TOut[t].toFixed(1)} °C</span></div>`;
+}
+function zoneStatus(z, r){ const T0 = r.T[z][t], C = r.CO2[z][t], L = S.zones[z];
+  if (C > S.co2) return ['bad', T('co2h','CO2 high')];
+  if (T0 > L.max + 0.3) return ['warn', T('warm','Too warm')];
+  if (T0 < L.min - 0.3) return ['warn', T('cold','Too cold')];
+  return ['good', T('comfy','Comfortable')]; }
+function zonesCard(){ const r = D.replay[key].anukul;
+  $('#zones').innerHTML = ZONES.map(([z]) => { const [c, l] = zoneStatus(z, r), on = S.zones[z].on && !paused;
+    return `<div class="zone"><div class="row"><b style="color:var(--ink);font-size:13px">${zname(z)}</b><span class="pill ${c}">${l}</span></div>
+      <div class="t">${r.T[z][t].toFixed(1)}°</div><div class="row"><span>${r.CO2[z][t]} ppm</span><span>${S.zones[z].min}–${S.zones[z].max} °C</span></div>
+      <label class="switch"><input type="checkbox" data-z="${z}" ${S.zones[z].on?'checked':''} ${paused?'disabled':''}> ${on?T('auto_on','Anukul'):T('manual','Manual')}</label></div>`; }).join('');
+  $$('#zones input[data-z]').forEach(i => i.onchange = () => { S.zones[i.dataset.z].on = i.checked; save(); toast(i.checked ? `${ZN[i.dataset.z]}: Anukul control on` : `${ZN[i.dataset.z]}: manual control. Anukul released this room.`); renderToday(); });
+}
+function equipmentAlerts(r){ // a zone above its max for 2h+ while the HVAC is running = check the unit
+  const out = []; ZONES.forEach(([z]) => { let run = 0; for (let i = Math.max(0,t-15); i <= t; i++) run = (r.T[z][i] > S.zones[z].max + 0.6 && r.P[i] > 1) ? run+1 : 0;
+    if (run >= 8) out.push({kind:'equip', z, text:`${ZN[z]} has been above ${S.zones[z].max} °C for ${run*15} minutes while the AC is running. Check the unit or the damper.`}); });
+  return out; }
+function alertsCard(){
+  const r = D.replay[key].anukul, nowH = (t+1)*0.25, s = st();
+  const items = [];
+  equipmentAlerts(r).forEach(a => items.push(a));
+  ZONES.forEach(([z]) => { const [c] = zoneStatus(z, r); if (c !== 'good' && S.zones[z].on) items.push({kind:'room', z, text: r.CO2[z][t] > S.co2 ? `${ZN[z]}: CO2 ${r.CO2[z][t]} ppm is above your ${S.co2} ppm limit. Anukul is opening fresh air.` : `${ZN[z]}: ${r.T[z][t].toFixed(1)} °C is outside your ${S.zones[z].min}–${S.zones[z].max} °C limit.`}); });
+  groups().filter(g => g.h0 <= nowH + 1e-6 && nowH - g.h1 < 1.5).reverse().slice(0,4).forEach(g => items.push({kind:'act', g}));
+  $('#attcount').textContent = items.length ? `${items.length} item${items.length>1?'s':''}` : '';
+  $('#modehint').textContent = paused ? 'Anukul paused' : ({ask:'You approve each change', small:'Small changes automatic', auto:'Autopilot on'}[S.approval]);
+  if (!items.length || paused){ $('#alerts').innerHTML = `<div class="empty">${paused ? 'Anukul is paused. Your BMS is running the building as before.' : T('nothing','All good. Nothing needs you right now.')}</div>`; return; }
+  $('#alerts').innerHTML = items.map(it => {
+    if (it.kind === 'equip') return `<article class="act"><div class="act-h"><span class="tag"><span class="dot" style="background:var(--hot)"></span>Equipment check</span><time>${hhmm(t)}</time></div><p>${it.text}</p><div class="btns"><button class="btn" onclick="toast('Maintenance ticket noted for ${ZN[it.z]}')">Notify maintenance</button></div></article>`;
+    if (it.kind === 'room') return `<article class="act"><div class="act-h"><span class="tag"><span class="dot" style="background:var(--warm)"></span>Room status</span><time>${hhmm(t)}</time></div><p>${it.text}</p></article>`;
+    return actCard(it.g, true); }).join('');
+  wireActs('#alerts');
+}
+function actCard(x, compact){ const id = x.lever+'@'+x.h0, s0 = st()[id];
+  const small = x.lever==='sat' || x.lever==='dcv';
+  const s = s0 || (auto() || (S.approval==='small' && small) ? 'applied' : undefined);
+  const L = LEVER[x.lever] || {name:x.lever, color:'--muted', why:''};
+  const span = x.h1 > x.h0 ? `${fmtH(x.h0)}–${fmtH(x.h1)}` : fmtH(x.h0);
+  const latest = x.texts[x.texts.length-1];
+  const why = x.lever==='sat' && !/^0 zone/.test(latest) ? 'Rooms are asking for cooling again, so supply air steps back toward 12 °C.' : L.why;
+  const state = s ? `<div class="status ${s==='dismissed'?'no':'ok'}">${s==='applied'?'✓ '+(s0?T('applied','Applied'):'Applied automatically'):s==='scheduled'?'◷ '+T('sched','Scheduled for tomorrow'):'✕ '+T('dismissed','Dismissed')+'. The BMS keeps its own setting'}</div>`
+    : `<div class="btns"><button class="btn primary" data-id="${id}" data-s="applied">${T('apply','Apply')}</button><button class="btn" data-id="${id}" data-s="scheduled">${T('schedule','Schedule')}</button><button class="btn" data-id="${id}" data-s="dismissed">${T('dismiss','Dismiss')}</button></div>`;
+  return `<article class="act${!s?' new':''}"><div class="act-h"><span class="tag"><span class="dot" style="background:var(${L.color})"></span>${LANG==='hi'?L.hi:L.name}</span><time>${span}</time></div>
+    <p>${nice(latest)}</p>${compact?'':`<p class="why">${why}</p>`}${state}</article>`; }
+function wireActs(sel){ $$(sel+' button[data-id]').forEach(b => b.onclick = () => { st()[b.dataset.id] = b.dataset.s; renderLive(); }); }
+function renderToday(){ $('#clock2').textContent = hhmm(t); banner(); kpis(); zonesCard(); alertsCard(); }
+
+// ---------- REPLAY
+function plan(){ const r = D.replay[key][run], svg = $('#plan');
+  const g = 8, W = 640, H = 380, side = 128, band = 84;
+  const rect = {nor:[0,0,W,band], sou:[0,H-band,W,band], wes:[0,band+g,side,H-2*band-2*g], eas:[W-side,band+g,side,H-2*band-2*g], cor:[side+g,band+g,W-2*side-2*g,H-2*band-2*g]};
+  const ink = css('--ink'), muted = css('--muted'); let h = '';
+  ZONES.forEach(([z]) => { const [x,y,w,hh] = rect[z]; const T0 = r.T[z][t], C = r.CO2[z][t], col = tColor(T0), cx = x+w/2, cy = y+hh/2;
+    h += `<g><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="10" fill="${col}" fill-opacity="0.16" stroke="${col}" stroke-opacity="0.55" stroke-width="1.5"><title>${ZN[z]}: ${T0.toFixed(1)} °C, ${C} ppm CO2</title></rect>`;
+    h += `<text x="${cx}" y="${cy-14}" text-anchor="middle" fill="${muted}" font-family="Geist, 'Noto Sans Devanagari', system-ui, sans-serif" font-size="12" font-weight="500">${zname(z)}</text>`;
+    h += `<text x="${cx}" y="${cy+8}" text-anchor="middle" fill="${ink}" font-family="Geist Mono, ui-monospace, monospace" font-size="20" font-weight="500">${T0.toFixed(1)}°</text>`;
+    h += `<text x="${cx}" y="${cy+26}" text-anchor="middle" fill="${C>S.co2?css('--hot'):muted}" font-family="Geist Mono, ui-monospace, monospace" font-size="11.5">${C} ppm${C>S.co2?' · high':''}</text></g>`; });
+  svg.innerHTML = h; $('#clock').textContent = hhmm(t);
+  $('#plansub').textContent = run === 'anukul' ? 'Showing the day with Anukul' : 'Showing the building\'s normal controls'; }
+function feed(){ const nowH = (t+1)*0.25, g = groups().filter(x => x.h0 <= nowH + 1e-6).reverse();
+  $('#feedcount').textContent = g.length ? `${g.length} so far today` : 'None yet today';
+  $('#feed').innerHTML = g.length ? g.map(x => actCard(x)).join('') : '<div class="empty">Anukul acts only when a rule fires. Press play or drag the timeline.</div>';
+  wireActs('#feed'); }
+function lineChart(svgSel, series, opts){ // series: [{arr, color, w, dash, fill}]
+  const W = opts.W, H = opts.H, L = 36, Rr = 22, Tp = 18, B = 22, n = series[0].arr.length;
+  const max = Math.ceil(Math.max(...series.flatMap(s => s.arr))/5)*5 || 5, x = i => L + i*(W-L-Rr)/(n-1), y = v => Tp + (H-Tp-B)*(1 - v/max);
+  const pts = arr => arr.map((v,i) => x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+  const muted = css('--faint'), line = css('--line'); let h = '';
+  if (opts.band) { const [a,b] = opts.band; h += `<rect x="${x(a)}" y="${Tp}" width="${x(b)-x(a)}" height="${H-Tp-B}" fill="${css('--grid')}" fill-opacity="0.12"/>`; }
+  if (opts.band2) { const [a,b] = opts.band2; h += `<rect x="${x(a)}" y="${Tp}" width="${x(b)-x(a)}" height="${H-Tp-B}" fill="${css('--warm')}" fill-opacity="0.08"/>`; }
+  [0, max/2, max].forEach(v => { h += `<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="${line}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10.5" fill="${muted}" font-family="Geist Mono, monospace">${v.toFixed(0)}</text>`; });
+  [0,6,12,18,24].forEach(hr => { const xx = x(Math.max(0, Math.min(n-1, hr*4-1))); h += `<text x="${xx}" y="${H-5}" text-anchor="middle" font-size="10.5" fill="${muted}" font-family="Geist Mono, monospace">${String(hr).padStart(2,'0')}:00</text>`; });
+  h += `<text x="${L}" y="10" font-size="10.5" fill="${muted}" font-family="Geist, sans-serif">HVAC power, kW</text>`;
+  series.forEach(s => { if (s.fill) h += `<polygon fill="${s.color}" fill-opacity="0.10" points="${x(0)},${y(0)} ${pts(s.arr)} ${x(n-1)},${y(0)}"/>`; });
+  series.forEach(s => { h += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.w||2}" ${s.dash?`stroke-dasharray="${s.dash}"`:''} points="${pts(s.arr)}"/>`; });
+  if (opts.cursor != null) { const c = opts.cursor; h += `<line x1="${x(c)}" x2="${x(c)}" y1="${Tp}" y2="${H-B}" stroke="${css('--ink')}" stroke-opacity="0.45"/>`; }
+  $(svgSel).innerHTML = h; return {x, L, Rr, W}; }
+function pchart(){ const r = D.replay[key];
+  const m = lineChart('#pchart', [{arr:r.baseline.P, color:css('--base'), w:1.6, dash:'4 3'}, {arr:r.anukul.P, color:css('--accent'), w:2.2, fill:true}], {W:720, H:158, cursor:t});
+  const eb = r.baseline.P.reduce((s,v)=>s+v,0)/4, ea = r.anukul.P.reduce((s,v)=>s+v,0)/4;
+  $('#daytot').innerHTML = `Whole day: ${eb.toFixed(0)} → ${ea.toFixed(0)} kWh ${pill(100*(ea-eb)/eb)}`;
+  $('#chartbox').onclick = e => { const box = $('#pchart').getBoundingClientRect(); const px = (e.clientX - box.left)/box.width*720;
+    t = Math.max(0, Math.min(95, Math.round((px - m.L)/((720-m.L-m.Rr)/95)))); renderLive(); }; }
+function renderLive(){ $('#time').value = t; $('#time2').value = t; plan(); feed(); pchart(); renderToday(); }
+
+// ---------- GRID
+function gridView(){ const G = D.grid, keys = Object.keys(G);
+  if (!$('#gscen').options.length) { keys.forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = G[k].label; $('#gscen').appendChild(o); }); $('#gscen').onchange = gridView; }
+  const g = G[$('#gscen').value || keys[0]];
+  const pk = g.peak, pre = g.pre;
+  $('#gtitle').textContent = `${g.label}: a hot day, ${g.day_label}`;
+  $('#gsub').textContent = `Average over the ${g.days}-day test: peak-window power ${g.avg.baseline.toFixed(1)} kW (normal) → ${g.avg.grid.toFixed(1)} kW with Grid mode.`;
+  lineChart('#gchart', [{arr:g.trace.baseline, color:css('--base'), w:1.6, dash:'4 3'}, {arr:g.trace.comfort, color:css('--accent'), w:1.8}, {arr:g.trace.grid, color:css('--grid'), w:2.6}], {W:900, H:260, band:[pk[0]*4-1, pk[1]*4-1], band2:[pre[0]*4-1, pre[1]*4-1]});
+  const cut = 100*(g.avg.grid - g.avg.baseline)/g.avg.baseline, cutC = 100*(g.avg.grid - g.avg.comfort)/g.avg.comfort;
+  $('#gkpis').innerHTML = `
+    <div class="card kpi"><span class="l">Peak-window AC power vs normal</span><span class="v">${cut>0?'+':''}${cut.toFixed(0)}<small>%</small></span><span class="d">${g.avg.baseline.toFixed(1)} → ${g.avg.grid.toFixed(1)} kW, 14:00–17:00 average</span></div>
+    <div class="card kpi"><span class="l">Peak-window power vs Anukul Comfort</span><span class="v">${cutC>0?'+':''}${cutC.toFixed(0)}<small>%</small></span><span class="d">What Grid mode adds on top</span></div>
+    <div class="card kpi"><span class="l">Peak-window AC energy per hot day</span><span class="v">${(g.avg.grid*(pk[1]-pk[0])).toFixed(0)} <small>kWh</small></span><span class="d">vs ${(g.avg.baseline*(pk[1]-pk[0])).toFixed(0)} kWh normal · ${g.event_days} event days</span></div>
+    <div class="card kpi"><span class="l">Comfort and air quality</span><span class="v">${g.kpi.grid.tdis.toFixed(1)} <small>K·h</small></span><span class="d">vs ${g.kpi.baseline.tdis.toFixed(1)} K·h normal · CO2 ${g.kpi.grid.idis.toFixed(0)} vs ${g.kpi.baseline.idis.toFixed(0)} ppm·h</span></div>`;
+  // bill impact, scaled to the building in Settings
+  const scale = S.area / D.area_m2, days = g.days, peakH = pk[1]-pk[0];
+  const shed = (g.avg.baseline - g.avg.grid) * scale, kwhShed = shed * peakH;
+  const peakPrice = S.tariff*(1+S.peakx), solar = S.tariff*(1-0.1);
+  $('#gbill').innerHTML = `
+    <div><span>Average peak-window load cut (your building)</span><span>${shed.toFixed(0)} kW</span></div>
+    <div><span>Energy moved out of the peak, per event day</span><span>${kwhShed.toFixed(0)} kWh</span></div>
+    <div><span>Peak-hour tariff (your tariff + ${Math.round(S.peakx*100)}%)</span><span>₹${peakPrice.toFixed(1)}/kWh</span></div>
+    <div><span>Value of avoided peak energy per event day</span><span>${inr(kwhShed*peakPrice)}</span></div>
+    <div><span>Over 60 hot event days a year</span><span>${inr(kwhShed*peakPrice*60)}</span></div>
+    <div><span>Whole-test energy change with Grid mode vs normal</span><span>${pill(100*(g.kpi.grid.ener-g.kpi.baseline.ener)/g.kpi.baseline.ener)}</span></div>`;
+}
+
+// ---------- REPORT
+function allChicago(){ const c = D.kpis.filter(r => r.city.startsWith('Chicago')); return ['baseline','eco','comfort'].map(m => { const rs = c.filter(r => r.mode===m);
+  return {city:'Chicago (BOPTEST standard)', scenario:'chicago_all', mode:m, days:rs.reduce((a,r)=>a+r.days,0), ener:rs.reduce((a,r)=>a+r.ener,0), tdis:rs.reduce((a,r)=>a+r.tdis,0), idis:rs.reduce((a,r)=>a+r.idis,0)}; }); }
+const ORD = ['chicago_all','peak_heat_day','typical_heat_day','mix_day','typical_cool_day','peak_cool_day','delhi_spring','delhi_monsoon','delhi_peak_cool'];
+function byPeriod(){ const by = {}; [...D.kpis, ...allChicago()].sort((a,b) => ORD.indexOf(a.scenario)-ORD.indexOf(b.scenario)).forEach(r => (by[r.city+'|'+r.scenario] ||= {})[r.mode] = r); return by; }
+function report(){ const by = byPeriod();
+  if (!$('#rscen').options.length) { Object.entries(by).forEach(([k,m]) => { const o = document.createElement('option'); o.value = k; o.textContent = `${m.baseline.city.split(' (')[0]} · ${SCEN[m.baseline.scenario]}`; $('#rscen').appendChild(o); }); $('#rscen').onchange = report; $('#rmode').onchange = report; }
+  const m = by[$('#rscen').value], md = m[$('#rmode').value] ? $('#rmode').value : 'eco', b = m.baseline, a = m[md];
+  const A = S.area, kb = b.ener*A, ka = a.ener*A, sv = kb-ka, days = b.days;
+  const money = sv*S.tariff, co2 = sv/1000*0.71;
+  const yr = sv/days*250;
+  const txt = `Anukul savings report: ${b.city.split(' (')[0]}, ${SCEN[b.scenario]}, ${days}-day test, ${md==='comfort'?'Comfort':'Eco'} mode, scaled to ${A.toLocaleString('en-IN')} m².
+HVAC energy: ${Math.round(kb).toLocaleString('en-IN')} kWh normal vs ${Math.round(ka).toLocaleString('en-IN')} kWh with Anukul (${(100*(ka-kb)/kb).toFixed(1)}%).
+Money: ${inr(money)} ${money>=0?'saved':'extra'} at ₹${S.tariff}/kWh. CO2: ${co2.toFixed(1)} t ${co2>=0?'avoided':'added'} (0.71 tCO2/MWh).
+Comfort: ${b.tdis.toFixed(2)} → ${a.tdis.toFixed(2)} kelvin-hours outside 20–24 °C. Air quality: ${b.idis.toFixed(0)} → ${a.idis.toFixed(0)} ppm-hours above the CO2 limit.
+Method: BOPTEST simulation, same building and days, scored by BOPTEST's KPI calculator.`;
+  $('#report').innerHTML = `<div class="card-h"><div><h2>Verified savings report</h2><div class="sub">${b.city} · ${SCEN[b.scenario]} · ${days}-day test · ${md==='comfort'?'Anukul Comfort':'Anukul Eco'} · scaled to ${A.toLocaleString('en-IN')} m²</div></div>
+      <div class="btns"><button class="btn" id="rcopy">Copy summary</button><button class="btn" id="rcsv">Download CSV</button></div></div>
+    <div class="kpis">
+      <div class="card kpi"><span class="l">HVAC energy</span><span class="v">${pill(100*(ka-kb)/kb)}</span><span class="d">${Math.round(kb).toLocaleString('en-IN')} → ${Math.round(ka).toLocaleString('en-IN')} kWh</span></div>
+      <div class="card kpi"><span class="l">${money>=0?'Saved':'Extra cost'}</span><span class="v">${inr(Math.abs(money))}</span><span class="d">in ${days} days · ~${inr(Math.abs(yr*S.tariff))} a year at this rate</span></div>
+      <div class="card kpi"><span class="l">CO2 ${co2>=0?'avoided':'added'}</span><span class="v">${Math.abs(co2).toFixed(1)} <small>t</small></span><span class="d">grid factor 0.71 t/MWh</span></div>
+      <div class="card kpi"><span class="l">Comfort</span><span class="v">${pill(100*(a.tdis-b.tdis)/b.tdis)}</span><span class="d">${b.tdis.toFixed(2)} → ${a.tdis.toFixed(2)} K·h outside band</span></div>
+    </div>
+    <div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Measure</th><th>Normal controls</th><th>With Anukul</th><th>Change</th></tr></thead><tbody>
+      <tr><td>HVAC energy (kWh)</td><td class="num">${Math.round(kb).toLocaleString('en-IN')}</td><td class="num">${Math.round(ka).toLocaleString('en-IN')}</td><td>${pill(100*(ka-kb)/kb)}</td></tr>
+      <tr><td>HVAC energy intensity (kWh/m²)</td><td class="num">${b.ener.toFixed(3)}</td><td class="num">${a.ener.toFixed(3)}</td><td>${pill(100*(a.ener-b.ener)/b.ener)}</td></tr>
+      <tr><td>Thermal discomfort (K·h)</td><td class="num">${b.tdis.toFixed(2)}</td><td class="num">${a.tdis.toFixed(2)}</td><td>${pill(100*(a.tdis-b.tdis)/b.tdis)}</td></tr>
+      <tr><td>CO2 above limit (ppm·h)</td><td class="num">${b.idis.toFixed(0)}</td><td class="num">${a.idis.toFixed(0)}</td><td>${b.idis>0.5?pill(100*(a.idis-b.idis)/b.idis):(a.idis>0.5?'<span class="pill bad">+'+a.idis.toFixed(0)+'</span>':'<span class="pill flat">0</span>')}</td></tr>
+      <tr><td>Cost at ₹${S.tariff}/kWh</td><td class="num">${inr(kb*S.tariff)}</td><td class="num">${inr(ka*S.tariff)}</td><td>${pill(100*(ka-kb)/kb)}</td></tr>
+    </tbody></table></div>
+    <p class="note" style="margin-top:12px">Method: BOPTEST simulation of the same building over the same days, with and without Anukul, scored by BOPTEST's own KPI calculator, then scaled by floor area. On a real site the same report uses IPMVP Option C with an ASHRAE Guideline 14 baseline built from meter, weather and occupancy data.</p>`;
+  $('#rcopy').onclick = () => { navigator.clipboard?.writeText(txt).then(() => toast('Summary copied'), () => toast('Copy not allowed here. Select the table instead.')); };
+  $('#rcsv').onclick = () => { const csv = 'measure,normal,anukul\nhvac_kwh,'+kb.toFixed(0)+','+ka.toFixed(0)+'\nkwh_per_m2,'+b.ener+','+a.ener+'\ndiscomfort_kh,'+b.tdis+','+a.tdis+'\nco2_ppmh,'+b.idis+','+a.idis+'\n';
+    try { const u = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); const l = document.createElement('a'); l.href = u; l.download = 'anukul_report.csv'; l.click(); } catch(e) { toast('Download not allowed here'); } };
+}
+
+// ---------- RESULTS
+function results(){ const rows = D.kpis, by = byPeriod(); delete by['Chicago (BOPTEST standard)|chicago_all'];
+  const chi = rows.filter(r => r.city.startsWith('Chicago')), sum = (m,k) => chi.filter(r => r.mode===m).reduce((a,r) => a + r[k], 0);
+  const d = (m,k) => Math.abs(100*(sum(m,k)-sum('baseline',k))/sum('baseline',k)).toFixed(1);
+  const g = D.grid[Object.keys(D.grid)[0]];
+  $('#klead').innerHTML = `Across the five official BOPTEST periods, Anukul's <b>Comfort</b> mode used <b>${d('comfort','ener')}% less HVAC energy</b> and cut thermal discomfort by <b>${d('comfort','tdis')}%</b>, while CO2 exceedance fell from ${sum('baseline','idis').toFixed(0)} to ${sum('comfort','idis').toFixed(0)} ppm-hours. <b>Eco</b> mode used <b>${d('eco','ener')}% less</b>. <b>Grid mode</b> cut average peak-window power by <b>${Math.abs(100*(g.avg.grid-g.avg.baseline)/g.avg.baseline).toFixed(0)}%</b> in peak summer.`;
+  let bars = '', last = ''; const X = v => (Math.max(-100, Math.min(40, v))+100)/140*100;
+  Object.entries(by).forEach(([k,m]) => { const b = m.baseline, c = m.comfort || m.eco; if (!b || !c) return;
+    const city = b.city.split(' (')[0]; if (city !== last){ bars += `<div class="city">${city}</div>`; last = city; }
+    const e = 100*(c.ener-b.ener)/b.ener, td = 100*(c.tdis-b.tdis)/b.tdis, z = X(0);
+    const seg = (v,col,top) => { const a = X(v); return `<div class="b" style="left:${Math.min(a,z)}%;width:${Math.abs(a-z)}%;background:var(${col});top:${top}px"></div>`; };
+    bars += `<div class="brow"><span>${SCEN[b.scenario]}${m.comfort?'':' <span class="sub">(Eco)</span>'}</span><div class="track"><div class="zero" style="left:${z}%"></div>${seg(e,'--accent',2)}${seg(td,'--cold',10)}</div><span class="num" style="text-align:right;font-size:12px">${Math.round(e)>0?'+':''}${Math.round(e)}% kWh</span></div>`; });
+  $('#kbars').innerHTML = bars;
+  const pc = (v,b) => { const x = 100*(v-b)/b; return Math.abs(x) < 0.5 ? '<span class="pill flat">0%</span>' : pill(x); };
+  const ML = {baseline:'Normal controls', eco:'Anukul Eco', comfort:'Anukul Comfort'};
+  let h = '<thead><tr><th>Period</th><th class="l">Mode</th><th>Days</th><th>Energy kWh/m²</th><th>Change</th><th>Discomfort K·h</th><th>Change</th><th>CO2 ppm·h</th></tr></thead><tbody>';
+  Object.entries(by).forEach(([k,m]) => { const b = m.baseline; ['baseline','eco','comfort'].forEach(md => { const r = m[md]; if (!r) return; const f = md==='baseline';
+    h += `<tr class="${f?'grp':''}"><td>${f?`<b style="font-weight:600">${SCEN[r.scenario]}</b><div class="sub">${r.city.split(' (')[0]}</div>`:''}</td><td class="l sub">${ML[md]}</td><td class="num">${f?r.days:''}</td><td class="num">${r.ener.toFixed(3)}</td><td>${f?'':pc(r.ener,b.ener)}</td><td class="num">${r.tdis.toFixed(2)}</td><td>${f?'':pc(r.tdis,b.tdis)}</td><td class="num">${r.idis.toFixed(0)}</td></tr>`; }); });
+  $('#ktable').innerHTML = h + '</tbody>';
+  $('#czones').innerHTML = '<thead><tr><th>ECBC climate zone</th><th class="l">Cities</th><th class="l">What drives AC use</th><th class="l">Anukul rules that matter most</th><th class="l">Expected HVAC saving</th><th class="l">Evidence</th></tr></thead><tbody>' +
+    D.climate.map(c => `<tr><td><b style="font-weight:600">${c.zone}</b></td><td class="l wrap">${c.cities}</td><td class="l wrap">${c.driver}</td><td class="l wrap">${c.rules}</td><td class="l"><span class="pill ${c.kind==='Measured'?'good':'flat'}">${c.range}</span></td><td class="l wrap sub">${c.kind}: ${c.basis}</td></tr>`).join('') + '</tbody>';
+}
+
+// ---------- REAL
+function real(){ const e = D.cubems.estimate, L = D.lighting;
+  $('#floors').innerHTML = Object.entries(e).map(([fl,v]) => { const lt = L[fl], name = fl.replace('2019Floor','Floor ').replace('.csv',''), emp = 100*v.empty_kwh/v.ac_kwh, oc = v.pct_hi - emp;
+    return `<div class="card"><div class="card-h" style="margin-bottom:6px"><h2>${name}</h2><span class="sub">${Math.round(v.ac_kwh/1000)} MWh AC · ${Math.round(lt.light_kwh/1000)} MWh lighting a year</span></div>
+      <div class="bignum">${v.pct_lo.toFixed(0)}–${v.pct_hi.toFixed(0)}%</div><div class="sub">of AC energy avoidable with Anukul's rules</div>
+      <div class="stack" aria-hidden="true"><span style="width:${emp}%;background:var(--accent)"></span><span style="width:${oc}%;background:var(--warm)"></span></div>
+      <div class="facts">
+        <div><span>AC running in empty rooms (measured)</span><span>${(v.empty_kwh/1000).toFixed(1)} MWh · ${emp.toFixed(1)}%</span></div>
+        <div><span>Saving from raising to 24 °C (estimate)</span><span>${(v.overcool_lo/1000).toFixed(1)}–${(v.overcool_hi/1000).toFixed(1)} MWh</span></div>
+        <div><span>Room temperature while AC ran</span><span>${fl.includes('Floor7')?'19.5–22.2':'18.6–23.0'} °C</span></div>
+        <div><span>Lighting on after hours (measured)</span><span>${(lt.after_hours_kwh/1000).toFixed(1)} MWh · ${(100*lt.after_hours_share).toFixed(0)}%</span></div>
+        <div><span>Lighting on with no sign of people</span><span>${(lt.unocc_kwh/1000).toFixed(1)} MWh · ${(100*lt.unocc_share).toFixed(0)}%</span></div>
+      </div></div>`; }).join(''); }
+
+// ---------- SETTINGS
+function settings(){
+  $('#zset').innerHTML = '<thead><tr><th>Room</th><th>Min °C</th><th>Max °C</th><th class="l">Mode</th><th class="l">Anukul control</th></tr></thead><tbody>' + ZONES.map(([z]) => { const Z = S.zones[z];
+    return `<tr><td><b style="font-weight:600">${zname(z)}</b></td><td><input type="number" step="0.5" min="16" max="26" value="${Z.min}" data-z="${z}" data-k="min" style="width:80px" aria-label="${ZN[z]} minimum"></td><td><input type="number" step="0.5" min="20" max="30" value="${Z.max}" data-z="${z}" data-k="max" style="width:80px" aria-label="${ZN[z]} maximum"></td>
+      <td class="l"><select data-z="${z}" data-k="mode" aria-label="${ZN[z]} mode"><option value="comfort" ${Z.mode==='comfort'?'selected':''}>Comfort</option><option value="eco" ${Z.mode==='eco'?'selected':''}>Eco</option></select></td>
+      <td class="l"><label class="switch"><input type="checkbox" data-z="${z}" data-k="on" ${Z.on?'checked':''}> ${Z.on?'On':'Manual'}</label></td></tr>`; }).join('') + '</tbody>';
+  $$('#zset [data-z]').forEach(i => i.onchange = () => { const Z = S.zones[i.dataset.z], k = i.dataset.k;
+    if (k==='on') Z.on = i.checked; else if (k==='mode') Z.mode = i.value; else { let v = parseFloat(i.value); if (k==='min') v = Math.min(v, Z.max-1); if (k==='max') v = Math.max(v, Z.min+1); Z[k] = v; i.value = v; }
+    save(); toast('Saved. Applies from the next 15-minute cycle.'); settings(); renderLive(); });
+  const map = {approval:'#s-approval', open:'#s-open', close:'#s-close', co2:'#s-co2', wknd:'#s-wknd', peak:'#s-peak', tariff:'#s-tariff', area:'#s-area', peakx:'#s-peakx'};
+  Object.entries(map).forEach(([k,sel]) => { const el = $(sel); el.value = S[k]; el.onchange = () => { S[k] = ['co2','tariff','area','peakx'].includes(k) ? parseFloat(el.value) : el.value; save(); toast('Saved'); renderAll(); }; });
+  $('#s-grid').checked = S.grid; $('#s-grid').onchange = () => { S.grid = $('#s-grid').checked; save(); toast(S.grid ? 'Grid mode on' : 'Grid mode off'); renderAll(); };
+}
+$('#resetset').onclick = () => { S = structuredClone(DEF); save(); toast('Settings reset'); renderAll(); };
+
+// ---------- SETUP
+$('#setupform').onsubmit = e => { e.preventDefault(); const q = id => $('#q-'+id).value;
+  const ac = q('ac'), bms = q('bms'), proto = q('proto'), area = +q('area'), rooms = +q('rooms'), bill = +q('bill'), cz = q('climate');
+  let level, can, need, gw = 60000, node = 5000, com = 100000;
+  if ((ac==='central' || ac==='vrf') && (bms==='se' || bms==='other') && proto==='bacnet') { level = ['good','Full compatibility']; can = 'Zone set points, supply-air temperature, fresh-air damper and AHU fans, through your BMS over BACnet.'; need = 'One edge gateway on the BMS network. Room nodes only for rooms without sensors.'; }
+  else if ((ac==='central' || ac==='vrf') && proto==='modbus') { level = ['warn','Compatible with an adapter']; can = 'Most set points through a Modbus-to-BACnet adapter; some points may be read-only.'; need = 'Edge gateway plus a protocol adapter (about ₹25,000).'; gw += 25000; }
+  else if (ac==='split') { level = ['warn','Compatible with room kits']; can = 'Each split AC is switched and set through an IR blaster or smart relay on the room node.'; need = 'One room node with IR blaster per AC room; a small gateway; no BMS needed.'; node = 6500; com = 50000; }
+  else { level = ['flat','Needs a site survey']; can = 'We need to see the AC system and controls before we can say what Anukul can control.'; need = 'A free 1-hour compatibility survey by our team or a Schneider integrator.'; }
+  const saving = {composite:0.06, warmhumid:0.07, hotdry:0.08, temperate:0.12, cold:0.08}[cz];
+  const hvacShare = 0.55, monthlyHVAC = bill*hvacShare, yearSave = monthlyHVAC*12*saving;
+  const capex = gw + rooms*node + com, payback = capex / Math.max(yearSave,1);
+  $('#setupres').innerHTML = `<div class="card-h"><h2>Result</h2><span class="pill ${level[0]}">${level[1]}</span></div><div class="result">
+    <div class="step"><span class="n">1</span><div><b>What Anukul can control.</b> ${can}</div></div>
+    <div class="step"><span class="n">2</span><div><b>What you would need.</b> ${need}</div></div>
+    <div class="step"><span class="n">3</span><div><b>Start safely.</b> 4-week read-only pilot: Anukul only suggests. You keep full control at all times.</div></div></div>
+    <div class="facts" style="margin-top:14px">
+      <div><span>One-time cost (estimate)</span><span>${inr(capex)}</span></div>
+      <div><span>Expected HVAC saving for your climate</span><span>${Math.round(saving*100)}%</span></div>
+      <div><span>Estimated saving a year</span><span>${inr(yearSave)}</span></div>
+      <div><span>Simple payback</span><span>${payback < 0.1 ? '< 0.1' : payback.toFixed(1)} years</span></div></div>
+    <p class="note" style="margin-top:10px">Assumptions: HVAC is about 55% of the electricity bill; saving rate is the midpoint for your climate zone from the Test results tab; costs from the appendix cost model. A pilot confirms the real numbers.</p>`; };
+
+// ---------- language, tabs, wiring
+function applyLang(){ document.documentElement.lang = LANG; $$('[data-i18n]').forEach(el => { const k = el.dataset.i18n; if (!el.dataset.en) el.dataset.en = el.textContent; el.textContent = LANG==='hi' && I18N.hi[k] ? I18N.hi[k] : el.dataset.en; });
+  $('#l-en').setAttribute('aria-pressed', LANG==='en'); $('#l-hi').setAttribute('aria-pressed', LANG==='hi'); renderAll(); }
+$('#l-en').onclick = () => { LANG='en'; applyLang(); }; $('#l-hi').onclick = () => { LANG='hi'; applyLang(); };
+const VIEWS = ['today','replay','grid','report','results','real','prefs','setup','about'];
+function show(v){ if (!VIEWS.includes(v)) v = 'today'; $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v===v)); $$('[data-view]').forEach(s => s.hidden = s.id !== 'v-'+v);
+  if (v==='grid') gridView(); if (v==='report') report(); }
+$$('.tabs button').forEach(b => b.onclick = () => { if (location.hash !== '#'+b.dataset.v) location.hash = b.dataset.v; else show(b.dataset.v); });
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+$('#time').oninput = e => { t = +e.target.value; renderLive(); }; $('#time2').oninput = e => { t = +e.target.value; renderLive(); };
+const setIcon = p => $('#playicon').setAttribute('d', p ? 'M3 1.5h3v11H3zM8 1.5h3v11H8z' : 'M3 1.5v11l9-5.5z');
+$('#play').onclick = () => { if (playing){ clearInterval(playing); playing = null; setIcon(false); return; }
+  if (t >= 95) t = 0; setIcon(true); playing = setInterval(() => { t++; if (t > 95){ clearInterval(playing); playing = null; t = 95; setIcon(false); } renderLive(); }, 200); };
+const seg = (a,b,fn) => { a.onclick = () => { a.setAttribute('aria-pressed','true'); b.setAttribute('aria-pressed','false'); fn(); }; };
+seg($('#r-base'),$('#r-anu'),()=>{run='baseline';plan();}); seg($('#r-anu'),$('#r-base'),()=>{run='anukul';plan();});
+seg($('#m-approve'),$('#m-auto'),()=>{S.approval='ask'; save(); renderLive();}); seg($('#m-auto'),$('#m-approve'),()=>{S.approval='auto'; save(); renderLive();});
+function renderAll(){ settings(); results(); real(); renderLive(); if (!$('#setupres').innerHTML.trim()) $('#setupform').requestSubmit(); if (!$('#v-grid').hidden) gridView(); if (!$('#v-report').hidden) report(); }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
+new MutationObserver(renderAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+renderAll(); show(location.hash.slice(1) || 'today');
+</script>
+</body>
+</html>
