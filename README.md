@@ -9,7 +9,7 @@ building's normal behaviour. Every action comes with a plain-English reason that
 Prototype for the Schneider Electric Yuva Yodha Energy Tech Hackathon, Challenge 02: Smart Buildings.
 
 - **Live demo (facility-manager console):** https://praneetha-iift.github.io/anukul-prototype/anukul_control_room.html
-- **Appendix and data room (sources, all results, cost model, interviews):** https://docs.google.com/spreadsheets/d/1-0_5bhutKZazdUiYKgyVpjCkvSSDCSOCwmUnZRUSMTA
+- **Appendix and data room (sources, all results, cost model, interviews):** https://docs.google.com/spreadsheets/d/1V_IfXrp4U1-iiHlKvTsFgONE54Wh6Z7uvL5COeRf9NM
 
 ![Anukul architecture](architecture.png)
 
@@ -22,9 +22,10 @@ These were tested on **BOPTEST**, IBPSA's open building-control test bench. BOPT
 | 5 official periods, Chicago, 14 days each | **Comfort mode:** 4.5% less HVAC energy, **45% less thermal discomfort**, CO₂ limit exceedance 100 → 7 ppm·h. **Eco mode:** 7.0% less energy (40–45% less in spring/autumn) |
 | **Grid mode**, DISCOM peak window 14:00–17:00, hot days only | AC power in the peak window: **−16%** (Chicago peak summer), **−27%** (Chicago typical summer), **−9%** (New Delhi peak summer; −22% vs Comfort mode) |
 | New Delhi weather (ISHRAE 2014) | Spring: 7–9% saving, CO₂ exceedance 376 → 0 ppm·h. Peak summer: 6–8% more energy, for fewer CO₂ breaches (81 → 27 ppm·h) and cooler rooms (discomfort −23%); against a baseline that also meets the CO₂ limit, the gap is 3–5% |
+| **Fair test, Indian heat** (New Delhi May, Hyderabad late April; baseline = normal controls with enough fresh air to meet the CO₂ limit) | Anukul uses 3–5% more energy, and in return rooms are 24% more comfortable; Grid mode cuts the 2–5 pm peak 11–15%. Mumbai and Bengaluru did not run to completion in the test model (humid weeks) |
 | Real office data (CU-BEMS, Bangkok, 2019) | The same rules flag **10–30% of AC energy** as avoidable (AC in empty rooms, rooms cooled below 23 °C). **15–29% of lighting energy** is used after hours |
 
-Full numbers are in `kpis.csv` and in the appendix sheet (tabs A4, A5, A6, A11, A12).
+Full numbers are in `kpis.csv` and in the appendix sheet (tabs A4, A5, A6, A11, A12, A14).
 
 ## The facility-manager console (`anukul_control_room.html`)
 
@@ -66,6 +67,7 @@ Every override that a step does not need is released, so the BMS logic takes ove
 | `anukul_controller.py` | **The decision engine**: the five rules, with a plain-English sentence for every action. Grid settings come from env vars `ANUKUL_PEAK` (default `14-17`), `ANUKUL_DR_COOL`, `ANUKUL_DR_PRE` and `ANUKUL_DR_SAT` |
 | `runner.py`, `controllers.py`, `pyfmi.py` | Run a BOPTEST scenario locally, without Docker. `pyfmi.py` is a small stand-in for pyfmi, built on FMPy |
 | `one.sh`, `peak.py` | Run one scenario/controller; summarise the KPIs plus the 14:00–17:00 peak-window kW |
+| `make_city_fmu.py` | Same as `make_delhi_fmu.py` for any ISHRAE city: `python make_city_fmu.py <epw> hyderabad 17.45 78.47` |
 | `make_delhi_fmu.py` | Builds a New Delhi version of the BOPTEST office by swapping in ISHRAE-2014 weather |
 | `cubems_waste.py`, `cubems_lighting.py` (+ `.json`) | Anukul's Sense/Decide rules over a year of real office data: AC waste and after-hours lighting |
 | `bacnet_demo.py`, `bacnet_demo_output.txt` | The Act step over real BACnet/IP: read, write at priority 13, the operator override (priority 8) wins, relinquish |
