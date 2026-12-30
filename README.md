@@ -9,7 +9,7 @@ building's normal behaviour. Every action comes with a plain-English reason that
 Prototype for the Schneider Electric Yuva Yodha Energy Tech Hackathon, Challenge 02: Smart Buildings.
 
 - **Live demo (facility-manager console):** https://praneetha-iift.github.io/anukul-prototype/anukul_control_room.html
-- **Appendix and data room (sources, all results, cost model, interviews):** https://docs.google.com/spreadsheets/d/1r1cPZEMaqTKh4z1tcawjWL4WViwfuMOuGf040dcy2pA
+- **Appendix and data room (sources, all results, cost model, interviews):** https://docs.google.com/spreadsheets/d/1-0_5bhutKZazdUiYKgyVpjCkvSSDCSOCwmUnZRUSMTA
 
 ![Anukul architecture](architecture.png)
 
@@ -21,7 +21,7 @@ These were tested on **BOPTEST**, IBPSA's open building-control test bench. BOPT
 |---|---|
 | 5 official periods, Chicago, 14 days each | **Comfort mode:** 4.5% less HVAC energy, **45% less thermal discomfort**, CO₂ limit exceedance 100 → 7 ppm·h. **Eco mode:** 7.0% less energy (40–45% less in spring/autumn) |
 | **Grid mode**, DISCOM peak window 14:00–17:00, hot days only | AC power in the peak window: **−16%** (Chicago peak summer), **−27%** (Chicago typical summer), **−9%** (New Delhi peak summer; −22% vs Comfort mode) |
-| New Delhi weather (ISHRAE 2014) | Spring: 7–9% saving, CO₂ exceedance 376 → 0 ppm·h. Peak summer: 6–8% more energy, because Anukul restores the fresh air that the normal controls were withholding |
+| New Delhi weather (ISHRAE 2014) | Spring: 7–9% saving, CO₂ exceedance 376 → 0 ppm·h. Peak summer: 6–8% more energy, for fewer CO₂ breaches (81 → 27 ppm·h) and cooler rooms (discomfort −23%); against a baseline that also meets the CO₂ limit, the gap is 3–5% |
 | Real office data (CU-BEMS, Bangkok, 2019) | The same rules flag **10–30% of AC energy** as avoidable (AC in empty rooms, rooms cooled below 23 °C). **15–29% of lighting energy** is used after hours |
 
 Full numbers are in `kpis.csv` and in the appendix sheet (tabs A4, A5, A6, A11, A12).
